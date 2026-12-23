@@ -94,7 +94,8 @@ knife4j:
 app:
   cors:
     # 允许跨域访问的来源白名单（逗号分隔），不使用通配符
-    allowed-origins: https://www.dyframe.art,https://dyframe.art,http://localhost:5173,http://127.0.0.1:5173
+    # 生产环境只放线上四个域名（dyframe.cn 为 2026-12 新增，保留 dyframe.art 为分享主域名）
+    allowed-origins: https://www.dyframe.art,https://dyframe.art,https://dyframe.cn,https://www.dyframe.cn
   security:
     # 部署在 Nginx 反向代理之后时为 true：登录限流按 X-Forwarded-For 最右侧地址取值
 
