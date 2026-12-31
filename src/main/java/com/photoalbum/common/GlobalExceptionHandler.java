@@ -9,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理
@@ -92,6 +93,19 @@ public class GlobalExceptionHandler {
     public Result<Void> handleMyBatisPlus(MybatisPlusException e) {
         log.error("数据库操作异常", e);
         return Result.fail("数据库操作失败");
+    }
+
+    /**
+     * 接口 / 静态资源不存在（Spring 6.1+ 对未匹配的请求抛 NoResourceFoundException）
+     *
+     * 之前落到兜底 Exception handler → 返回 500 并打 ERROR 日志（访问一个不存在的
+     * /api 路径就刷一条堆栈）。这里改为 404，日志压到 DEBUG。
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Result<Void> handleNoResource(NoResourceFoundException e) {
+        log.debug("资源不存在: {}", e.getMessage());
+        return Result.fail(404, "接口不存在");
     }
 
     /**

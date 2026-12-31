@@ -87,7 +87,12 @@ public class AdminUserController {
     public Result<Void> setStatus(@PathVariable Long id, @RequestBody Map<String, Object> body) {
         try {
             Object raw = body.get("enabled");
-            boolean enabled = raw instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(raw));
+            // 必须显式给出 enabled：此前缺字段会被 String.valueOf(null)="null" → parseBoolean → false，
+            // 一个空 body 就能把账号静默停用
+            if (raw == null) {
+                return Result.fail(400, "缺少 enabled 参数");
+            }
+            boolean enabled = raw instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(raw).trim());
             userService.setEnabled(id, enabled);
             return Result.ok();
         } catch (BusinessException e) {

@@ -279,6 +279,14 @@ class AuthControllerTest {
             assertNotNull(result.getMessage());
             assertNotNull(result.getData());
         }
+
+        @Test
+        @DisplayName("不存在的接口应返回 404（而不是 500）")
+        void shouldReturn404ForUnknownApi() throws Exception {
+            mockMvc.perform(get("/api/definitely-not-exists"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(404));
+        }
     }
 
     // ============================================================
