@@ -38,6 +38,8 @@ public class AdminUserController {
             m.put("canUpload", u.getCanUpload() != null ? u.getCanUpload() : 0);
             m.put("canManage", u.getCanManage() != null ? u.getCanManage() : 0);
             m.put("canViewPrivate", u.getCanViewPrivate() != null ? u.getCanViewPrivate() : 0);
+            m.put("enabled", u.getEnabled() == null || u.getEnabled() == 1);
+            m.put("totpEnabled", u.getTotpEnabled() != null && u.getTotpEnabled() == 1);
             m.put("createdAt", u.getCreatedAt());
             result.add(m);
         }
@@ -75,6 +77,30 @@ public class AdminUserController {
     public Result<Void> delete(@PathVariable Long id) {
         try {
             userService.deleteUser(id);
+            return Result.ok();
+        } catch (BusinessException e) {
+            return Result.fail(e.getCode(), e.getMessage());
+        }
+    }
+
+    /** 启用 / 停用账号（停用后无法登录，已签发令牌立即失效） */
+    @PutMapping("/{id}/status")
+    public Result<Void> setStatus(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        try {
+            Object raw = body.get("enabled");
+            boolean enabled = raw instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(raw));
+            userService.setEnabled(id, enabled);
+            return Result.ok();
+        } catch (BusinessException e) {
+            return Result.fail(e.getCode(), e.getMessage());
+        }
+    }
+
+    /** 管理员重置某账号的两步验证（用户换手机/丢失验证器时使用） */
+    @PostMapping("/{id}/reset-totp")
+    public Result<Void> resetTotp(@PathVariable Long id) {
+        try {
+            userService.resetTotp(id);
             return Result.ok();
         } catch (BusinessException e) {
             return Result.fail(e.getCode(), e.getMessage());

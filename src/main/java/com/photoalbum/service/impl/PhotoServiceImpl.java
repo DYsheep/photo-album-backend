@@ -103,6 +103,15 @@ public class PhotoServiceImpl extends ServiceImpl<PhotoMapper, Photo> implements
     @Value("${file.max-size-mb:10}")
     private int maxSizeMb = 10;
 
+    /**
+     * 上传图片像素上限：总像素 6000 万、单边 20000 像素
+     *
+     * 文件大小受限并不能阻止"高压缩比、超大分辨率"的图片（例如 20000×20000 的纯色 PNG
+     * 只有几百 KB），一旦解码就是数 GB 堆内存，足以把 2G 内存的机器打挂。
+     */
+    private static final long MAX_IMAGE_PIXELS = 60_000_000L;
+    private static final int MAX_IMAGE_EDGE = 20_000;
+
     /** 默认每页条数（pageNum / pageSize 未传或取值非法时使用） */
     private static final int DEFAULT_PAGE_SIZE = 10;
 
@@ -238,6 +247,7 @@ public class PhotoServiceImpl extends ServiceImpl<PhotoMapper, Photo> implements
         String uuidName = UUID.randomUUID().toString().replace("-", "") + ext;
 
         byte[] fileBytes = file.getBytes();
+        validateImageDimensions(fileBytes, originalName);
 
         // 内容类型由服务端按扩展名白名单确定，不采信客户端提交值：
         // 否则可上传扩展名为图片、内容类型为 text/html 的文件，使其在对象存储域名下被当作网页解析
@@ -1096,6 +1106,47 @@ public class PhotoServiceImpl extends ServiceImpl<PhotoMapper, Photo> implements
         if (!matchesImageSignature(head, read)) {
             log.warn("上传被拒绝（内容不是有效图片）: file={}, size={}B", originalName, size);
             throw new BusinessException("文件内容不是有效的图片");
+        }
+    }
+
+    /**
+     * 像素上限校验（只读图片头取尺寸，不解码整张图）
+     *
+     * 单边 ≤ 20000px 且总像素 ≤ 6000 万；对没有 ImageIO 解码器的格式（如 WebP）跳过。
+     */
+    private void validateImageDimensions(byte[] imageBytes, String originalName) {
+        try (javax.imageio.stream.ImageInputStream iis =
+                     ImageIO.createImageInputStream(new ByteArrayInputStream(imageBytes))) {
+            if (iis == null) {
+                return;
+            }
+            java.util.Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+            if (!readers.hasNext()) {
+                return;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis, false, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width <= 0 || height <= 0) {
+                    throw new BusinessException("无法识别图片尺寸");
+                }
+                long pixels = (long) width * height;
+                if (pixels > MAX_IMAGE_PIXELS || width > MAX_IMAGE_EDGE || height > MAX_IMAGE_EDGE) {
+                    log.warn("上传被拒绝（分辨率超限）: file={}, {}x{}", originalName, width, height);
+                    throw new BusinessException("图片分辨率过大：" + width + "×" + height
+                            + "，宽高不能超过 " + MAX_IMAGE_EDGE + " 像素，总像素不能超过 "
+                            + (MAX_IMAGE_PIXELS / 1_000_000) + " 百万");
+                }
+            } finally {
+                reader.dispose();
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            // 无法读取尺寸（损坏/罕见格式）不在这里拦截，后续缩略图流程会按无效图片处理
+            log.debug("读取图片尺寸失败，跳过分辨率校验: {}", e.getMessage());
         }
     }
 

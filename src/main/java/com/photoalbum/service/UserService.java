@@ -25,6 +25,24 @@ public interface UserService {
     /** 吊销该账号已签发的令牌（自增令牌版本，改密与登出时调用） */
     void revokeTokens(Long userId);
 
+    /**
+     * 更新 TOTP 两步验证状态
+     *
+     * @param secret  新的 Base32 密钥；关闭时传 null
+     * @param enabled 是否启用
+     */
+    void updateTotp(Long userId, String secret, boolean enabled);
+
+    /**
+     * 启用 / 停用账号
+     *
+     * 停用时自增令牌版本，使已签发的令牌立即失效；不允许停用当前登录账号或最后一个管理员。
+     */
+    void setEnabled(Long userId, boolean enabled);
+
+    /** 管理员重置某账号的两步验证（清空密钥并关闭，同时吊销其令牌） */
+    void resetTotp(Long userId);
+
     /** 是否为某个合集的协作者（用于前端展示合集管理入口） */
     boolean isCollectionMember(Long userId);
 

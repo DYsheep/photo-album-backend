@@ -43,10 +43,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // 提取 Token（格式: Bearer xxx）
         String token = extractToken(request);
 
-        if (StringUtils.hasText(token) && jwtUtil.validateToken(token)) {
+        // 两步验证中间令牌（mfa=true）不能当作访问令牌使用
+        if (StringUtils.hasText(token) && jwtUtil.validateToken(token) && !jwtUtil.isMfaToken(token)) {
             String username = jwtUtil.getUsername(token);
             User user = userService.findByUsername(username);
-            if (user != null && !isTokenRevoked(token, user)) {
+            boolean accountEnabled = user != null && (user.getEnabled() == null || user.getEnabled() == 1);
+            if (accountEnabled && !isTokenRevoked(token, user)) {
                 // 权限标记由 UserAuthorities 统一派生（角色 + 能力位 → 权限标记的唯一入口）
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(user, null, UserAuthorities.of(user));

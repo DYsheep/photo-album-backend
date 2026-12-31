@@ -226,6 +226,55 @@ class PhotoServiceTest {
         }
 
         @Test
+        @DisplayName("上传分辨率超限的 PNG（30000×30000），应按像素上限拒绝")
+        void shouldRejectOversizedDimensions() throws Exception {
+            MockMultipartFile file = new MockMultipartFile(
+                    "file", "huge.png", "image/png", pngWithDimensions(30000, 30000));
+
+            BusinessException ex = assertThrows(BusinessException.class, () ->
+                    photoService.upload(file, null, null, null, null, null, null));
+
+            assertThat(ex.getMessage()).contains("分辨率过大");
+            verify(photoMapper, never()).insert(any());
+        }
+
+        @Test
+        @DisplayName("像素上限内的 PNG（200×200）能通过分辨率校验并上传成功")
+        void shouldAcceptImageWithinPixelLimit() throws Exception {
+            MockMultipartFile file = new MockMultipartFile(
+                    "file", "small.png", "image/png", pngWithDimensions(200, 200));
+            when(photoMapper.insert(any(Photo.class))).thenReturn(1);
+
+            PhotoDTO result = photoService.upload(file, "小图", null, null, null, null, null);
+
+            assertNotNull(result);
+            assertEquals("小图", result.getTitle());
+            verify(photoMapper).insert(any(Photo.class));
+        }
+
+        /**
+         * 生成一个真实 PNG（JPEG/PNG 编码器可用），并把 IHDR 里的宽高改掉、重算 CRC，
+         * 得到「声明为超大分辨率、但字节数很小」的图片，用于验证像素上限拦截。
+         */
+        private byte[] pngWithDimensions(int width, int height) throws IOException {
+            BufferedImage img = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(img, "png", out);
+            byte[] bytes = out.toByteArray();
+            // PNG: 8 字节签名 + 4 长度 + 4 类型("IHDR") + 13 数据 + 4 CRC
+            java.nio.ByteBuffer.wrap(bytes, 16, 4).putInt(width);
+            java.nio.ByteBuffer.wrap(bytes, 20, 4).putInt(height);
+            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+            crc.update(bytes, 12, 17); // 类型 + 数据
+            long value = crc.getValue();
+            bytes[29] = (byte) (value >>> 24);
+            bytes[30] = (byte) (value >>> 16);
+            bytes[31] = (byte) (value >>> 8);
+            bytes[32] = (byte) value;
+            return bytes;
+        }
+
+        @Test
         @DisplayName("上传不支持格式（PDF），应抛出 BusinessException")
         void shouldRejectPdfFile() {
             MockMultipartFile file = new MockMultipartFile(

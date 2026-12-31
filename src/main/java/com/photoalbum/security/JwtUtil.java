@@ -34,6 +34,9 @@ public class JwtUtil {
     /** 一次性随机密钥长度（字节） */
     private static final int RANDOM_KEY_BYTES = 64;
 
+    /** 两步验证中间令牌有效期：5 分钟（只用于换取正式访问令牌，不能访问业务接口） */
+    private static final long MFA_TOKEN_EXPIRATION_MS = 5 * 60 * 1000L;
+
     /** 禁止使用的已公开/示例密钥（命中即拒绝启动） */
     private static final Set<String> FORBIDDEN_SECRETS = Set.of(
             "dev-only-secret-not-for-production-use",
@@ -141,6 +144,38 @@ public class JwtUtil {
                 .expiration(expiryDate)
                 .signWith(getSigningKey())
                 .compact();
+    }
+
+    /**
+     * 生成「待完成两步验证」的中间令牌
+     *
+     * 带 mfa=true 声明，JwtAuthenticationFilter 会拒绝把它当作访问令牌；
+     * 只能用于 POST /api/auth/login/totp 换取正式令牌，有效期 5 分钟。
+     */
+    public String generateMfaToken(String username, Long userId, Integer tokenVersion) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("userId", userId);
+        claims.put("ver", tokenVersion == null ? 0 : tokenVersion);
+        claims.put("mfa", true);
+
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + MFA_TOKEN_EXPIRATION_MS);
+
+        return Jwts.builder()
+                .claims(claims)
+                .subject(username)
+                .issuedAt(now)
+                .expiration(expiryDate)
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    /**
+     * 是否为两步验证中间令牌（mfa=true）
+     */
+    public boolean isMfaToken(String token) {
+        Object value = parseToken(token).get("mfa");
+        return Boolean.TRUE.equals(value);
     }
 
     /**
