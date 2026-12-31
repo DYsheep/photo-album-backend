@@ -30,10 +30,6 @@ public class User {
     private Integer canManage;        // 0=不可管理 1=可管理（创建合集/编辑删除照片）
     private Integer canViewPrivate;   // 0=不可见私密 1=可见被授权的私密内容（需配合 t_auth_tuple 授权条目）
     private Integer tokenVersion;     // 令牌版本，改密/登出时自增以吊销旧令牌
-    /** TOTP 密钥（Base32）：禁止序列化，避免通过任何接口泄露 */
-    @JsonIgnore
-    private String totpSecret;
-    private Integer totpEnabled;      // 0=未启用 1=已启用 TOTP 两步验证
     private Integer enabled;          // 1=启用 0=停用（停用后不能登录，令牌失效）
 
     @TableField(fill = FieldFill.INSERT)

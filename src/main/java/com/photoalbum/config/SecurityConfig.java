@@ -42,8 +42,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // 放行：Knife4j 接口文档页面
                 .requestMatchers("/doc.html", "/webjars/**", "/v3/api-docs/**", "/swagger-resources/**").permitAll()
-                // 放行：登录接口（POST only；两步验证第二步同样在未认证状态调用）+ 静态资源（GET only）
-                .requestMatchers("/api/auth/login", "/api/auth/login/totp", "/api/auth/logout").permitAll()
+                // 放行：登录接口（POST only）+ 静态资源（GET only）
+                .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET, "/files/**").permitAll()
                 // 放行：分享链接的公开访问（GET 查询 + 卡片封面；创建分享必须登录，见 ShareController）
                 .requestMatchers(HttpMethod.GET, "/api/share/**").permitAll()

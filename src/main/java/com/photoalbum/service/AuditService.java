@@ -48,10 +48,6 @@ public class AuditService {
     public static final String ACTION_LOGIN_SUCCESS = "LOGIN_SUCCESS";
     /** 动作：登录失败（口令错误或触发限流） */
     public static final String ACTION_LOGIN_FAIL = "LOGIN_FAIL";
-    /** 动作：启用两步验证 */
-    public static final String ACTION_TOTP_ENABLE = "TOTP_ENABLE";
-    /** 动作：关闭两步验证 */
-    public static final String ACTION_TOTP_DISABLE = "TOTP_DISABLE";
 
     /** 对象类型：授权条目 */
     public static final String TARGET_PERMISSION = "permission";

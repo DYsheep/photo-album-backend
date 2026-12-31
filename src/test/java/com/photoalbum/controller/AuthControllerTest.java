@@ -115,6 +115,30 @@ class AuthControllerTest {
         }
 
         @Test
+        @DisplayName("已停用账号，口令正确也应拒绝登录")
+        void shouldRejectDisabledAccount() throws Exception {
+            LoginDTO loginDTO = new LoginDTO();
+            loginDTO.setUsername("disabled");
+            loginDTO.setPassword("admin123");
+
+            User user = buildUser(9L, "disabled", "停用用户", "viewer");
+            user.setEnabled(0);
+
+            when(userService.findByUsername("disabled")).thenReturn(user);
+            when(passwordEncoder.matches("admin123", user.getPassword())).thenReturn(true);
+
+            mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(loginDTO)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(500))
+                    .andExpect(jsonPath("$.message").value("账号已被停用，请联系管理员"))
+                    .andExpect(jsonPath("$.data").isEmpty());
+
+            verify(jwtUtil, never()).generateToken(anyString(), anyLong(), any());
+        }
+
+        @Test
         @DisplayName("用户不存在，应返回失败消息")
         void shouldFailWhenUserNotFound() throws Exception {
             LoginDTO loginDTO = new LoginDTO();

@@ -103,7 +103,6 @@ public class UserServiceImpl implements UserService {
         user.setCanViewPrivate(flag(dto.getCanViewPrivate()));
         user.setTokenVersion(0);
         user.setEnabled(1);
-        user.setTotpEnabled(0);
         userMapper.insert(user);
 
         auditService.record(AuditService.ACTION_USER_CREATE, AuditService.TARGET_USER, user.getId(),
@@ -215,20 +214,6 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void updateTotp(Long userId, String secret, boolean enabled) {
-        User user = userMapper.selectById(userId);
-        if (user == null) {
-            throw new BusinessException(404, "用户不存在");
-        }
-        // 用 update wrapper 显式 set，保证 secret 置 null 时能真正清空（updateById 会忽略 null 字段）
-        userMapper.update(null, new LambdaUpdateWrapper<User>()
-                .eq(User::getId, userId)
-                .set(User::getTotpSecret, secret)
-                .set(User::getTotpEnabled, enabled ? 1 : 0));
-    }
-
-    @Override
-    @Transactional
     public void setEnabled(Long userId, boolean enabled) {
         User user = userMapper.selectById(userId);
         if (user == null) {
@@ -258,22 +243,6 @@ public class UserServiceImpl implements UserService {
         auditService.record(AuditService.ACTION_USER_UPDATE, AuditService.TARGET_USER, userId,
                 String.format("%s账号 %s%s", enabled ? "启用" : "停用", user.getUsername(),
                         enabled ? "" : "（已吊销其全部令牌）"));
-    }
-
-    @Override
-    @Transactional
-    public void resetTotp(Long userId) {
-        User user = userMapper.selectById(userId);
-        if (user == null) {
-            throw new BusinessException(404, "用户不存在");
-        }
-        userMapper.update(null, new LambdaUpdateWrapper<User>()
-                .eq(User::getId, userId)
-                .set(User::getTotpSecret, null)
-                .set(User::getTotpEnabled, 0)
-                .set(User::getTokenVersion, nextTokenVersion(user)));
-        auditService.record(AuditService.ACTION_USER_UPDATE, AuditService.TARGET_USER, userId,
-                "管理员重置两步验证：" + user.getUsername());
     }
 
     @Override
